@@ -58,6 +58,13 @@
         .panel-section { display: flex; flex-direction: column; gap: 12px; }
         .section-title { font-size: 12px; font-weight: 700; color: var(--text-sub); text-transform: uppercase; letter-spacing: 0.05em; }
 
+        .mode-btn {
+            flex: 1; padding: 8px; border: 1px solid var(--border); background: var(--input-bg);
+            color: var(--text-sub); border-radius: 6px; cursor: pointer; font-size: 13px;
+        }
+        .mode-btn.active { background: var(--primary); color: #fff; border-color: var(--primary); }
+        .mode-btn:hover:not(.active) { border-color: var(--text-sub); }
+
         input[type="number"], input[type="text"] {
             width: 100%; padding: 8px 12px; border: 1px solid var(--border); border-radius: 6px;
             background: var(--input-bg); color: var(--text-main); font-size: 14px;
@@ -109,21 +116,29 @@
 
         .canvas-container {
             position: relative;
-            background-image: linear-gradient(45deg, #444 25%, transparent 25%), linear-gradient(-45deg, #444 25%, transparent 25%), linear-gradient(45deg, transparent 75%, #444 75%), linear-gradient(-45deg, transparent 75%, #444 75%);
-            background-size: 16px 16px; background-color: #333;
-            box-shadow: 0 20px 50px rgba(0,0,0,0.5);
+            background-color: transparent;
+            box-shadow: none;
         }
-        [data-theme="light"] .canvas-container { background-color: #fff; background-image: linear-gradient(45deg, #ccc 25%, transparent 25%), linear-gradient(-45deg, #ccc 25%, transparent 25%), linear-gradient(45deg, transparent 75%, #ccc 75%), linear-gradient(-45deg, transparent 75%, #ccc 75%); }
+        [data-theme="light"] .canvas-container { background-color: transparent; }
 
         canvas { display: block; cursor: grab; }
         canvas:active { cursor: grabbing; }
 
-        #status-toast {
-            position: fixed; top: 20px; left: 50%; transform: translateX(-50%);
-            background: var(--surface); color: var(--text-main); padding: 10px 20px; border-radius: 30px;
-            box-shadow: 0 10px 20px rgba(0,0,0,0.3); z-index: 2000; display: none;
-            border: 1px solid var(--border); font-size: 14px;
+        #viewControls {
+            position: absolute; bottom: 20px; left: 50%; transform: translateX(-50%);
+            background: var(--surface); border: 1px solid var(--border); border-radius: 30px;
+            padding: 4px 8px; display: none; align-items: center; gap: 4px; z-index: 100;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.2);
         }
+        .view-btn {
+            background: transparent; border: none; color: var(--text-main);
+            width: 32px; height: 32px; border-radius: 50%;
+            display: flex; justify-content: center; align-items: center;
+            cursor: pointer; transition: background 0.2s;
+        }
+        .view-btn:hover { background: rgba(255,255,255,0.1); }
+        [data-theme="light"] .view-btn:hover { background: rgba(0,0,0,0.05); }
+        .view-btn svg { width: 20px; height: 20px; fill: currentColor; }
 
         @media (max-width: 768px) {
             .main-layout { grid-template-columns: 1fr; }
@@ -157,7 +172,49 @@
         </div>
 
         <div class="panel-section">
-            <div class="section-title">2. 扩展参数</div>
+            <div class="section-title">2. 边界识别</div>
+            
+            <!-- 模式选择 -->
+            <div style="display: flex; gap: 10px; margin-bottom: 8px;">
+                <button id="modeAlpha" class="mode-btn active">透明度</button>
+                <button id="modeColor" class="mode-btn">背景色</button>
+            </div>
+
+            <!-- 颜色拾取控制 (默认隐藏) -->
+            <div id="colorControls" style="display: none; flex-direction: column; gap: 10px;">
+                <div style="display: flex; align-items: center; gap: 10px;">
+                    <button id="pickColorBtn" class="btn btn-sm" style="background: var(--surface); border: 1px solid var(--border); color: var(--text-main); flex: 1;">
+                        <svg style="width:14px;height:14px;margin-right:5px" viewBox="0 0 24 24"><path fill="currentColor" d="M17.5,12L9,20.5L3.5,15L12,6.5L17.5,12M13,4.07L11.58,2.65C11.19,2.26 10.56,2.26 10.17,2.65L9.11,3.71L14.77,9.36L15.83,8.3C16.22,7.91 16.22,7.28 15.83,6.89L13,4.07M20.71,13.29L19.29,11.88L14.06,17.11L14.41,21.05C14.45,21.5 14.85,21.84 15.29,21.79L19.23,21.44L20.71,16.12C20.84,15.65 20.71,15.15 20.37,14.8L21.78,13.39C22.17,13 22.17,12.37 21.78,11.97L20.37,10.56L18.95,11.97L20.37,13.39L20.71,13.29Z" /></svg>
+                        拾取颜色
+                    </button>
+                    <div id="colorPreview" style="width: 36px; height: 36px; border-radius: 6px; border: 1px solid var(--border); background-color: transparent;"></div>
+                </div>
+                
+                <div class="range-container">
+                    <div class="range-header">
+                        <span>颜色容差</span>
+                        <span class="range-value" id="toleranceValue">10</span>
+                    </div>
+                    <input type="range" id="toleranceSlider" min="0" max="100" value="10">
+                </div>
+            </div>
+
+            <!-- 边界调整 -->
+            <div class="range-container">
+                <div class="range-header">
+                    <span>边界调整</span>
+                    <span class="range-value" id="offsetValue">0 px</span>
+                </div>
+                <input type="range" id="offsetSlider" min="-50" max="50" value="0">
+                <div style="display: flex; justify-content: space-between; font-size: 10px; color: var(--text-sub);">
+                    <span>内缩</span>
+                    <span>外扩</span>
+                </div>
+            </div>
+        </div>
+
+        <div class="panel-section">
+            <div class="section-title">3. 扩展参数</div>
             <div class="range-container">
                 <div class="range-header">
                     <span>扩展距离</span>
@@ -191,27 +248,32 @@
         </div>
 
         <!-- 视图控制工具栏 -->
-        <div id="viewControls" style="position: absolute; bottom: 20px; left: 50%; transform: translateX(-50%); 
-             background: var(--surface); border: 1px solid var(--border); border-radius: 30px; 
-             padding: 8px 12px; display: none; align-items: center; gap: 12px; z-index: 100;">
-            <button id="zoomOutBtn" style="background: none; border: none; color: var(--text-main); cursor: pointer; padding: 4px;">
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M19,13H5V11H19V13Z" /></svg>
+        <div id="viewControls">
+            <button id="zoomOutBtn" class="view-btn" title="缩小">
+                <svg viewBox="0 0 24 24"><path d="M19,13H5V11H19V13Z" /></svg>
             </button>
-            <span id="zoomLevel" style="font-size: 12px; color: var(--text-sub); min-width: 40px; text-align: center;">100%</span>
-            <button id="zoomInBtn" style="background: none; border: none; color: var(--text-main); cursor: pointer; padding: 4px;">
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M19,13H13V19H11V13H5V11H11V5H13V11H19V13Z" /></svg>
+            <span id="zoomLevel" style="font-size: 13px; font-weight: 500; color: var(--text-main); min-width: 45px; text-align: center;">100%</span>
+            <button id="zoomInBtn" class="view-btn" title="放大">
+                <svg viewBox="0 0 24 24"><path d="M19,13H13V19H11V13H5V11H11V5H13V11H19V13Z" /></svg>
             </button>
             <div style="width: 1px; height: 16px; background: var(--border); margin: 0 4px;"></div>
-            <button id="resetViewBtn" style="background: none; border: none; color: var(--text-main); cursor: pointer; padding: 4px;" title="复位视图">
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M12,5.5A3.5,3.5 0 0,1 15.5,9A3.5,3.5 0 0,1 12,12.5A3.5,3.5 0 0,1 8.5,9A3.5,3.5 0 0,1 12,5.5M5,8C5.56,8 6,8.45 6,9V15C6,15.55 5.56,16 5,16H4C3.44,16 3,15.55 3,15V9C3,8.45 3.44,8 4,8H5M18.5,9A4.5,4.5 0 0,0 14,4.5A4.5,4.5 0 0,0 9.5,9A4.5,4.5 0 0,0 14,13.5A4.5,4.5 0 0,0 18.5,9M20,16H19C18.44,16 18,15.55 18,15V9C18,8.45 18.44,8 19,8H20C20.56,8 21,8.45 21,9V15C21,15.55 20.56,16 20,16Z" /></svg>
+            <button id="resetViewBtn" class="view-btn" title="复位视图">
+                <svg viewBox="0 0 24 24"><path d="M5,5H10V7H7V10H5V5M19,5H14V7H17V10H19V5M19,19H14V17H17V14H19V19M5,19H10V17H7V14H5V19Z" /></svg>
+            </button>
+            <div style="width: 1px; height: 16px; background: var(--border); margin: 0 4px;"></div>
+            <button id="toggleMaskBtn" class="view-btn" title="显示/隐藏蒙版">
+                <svg viewBox="0 0 24 24"><path d="M12,4.5C7,4.5 2.73,7.61 1,12C2.73,16.39 7,19.5 12,19.5C17,19.5 21.27,16.39 23,12C21.27,7.61 17,4.5 12,4.5M12,17.5C8.96,17.5 6.5,15.04 6.5,12C6.5,8.96 8.96,6.5 12,6.5C15.04,6.5 17.5,8.96 17.5,12C17.5,15.04 15.04,17.5 12,17.5M12,9A3,3 0 0,0 9,12A3,3 0 0,0 12,15A3,3 0 0,0 15,12A3,3 0 0,0 12,9Z" /></svg>
             </button>
         </div>
     </main>
 </div>
 
-<div id="status-toast"></div>
+    <div id="status-toast" style="position: fixed; top: 20px; left: 50%; transform: translateX(-50%);
+            background: var(--surface); color: var(--text-main); padding: 10px 20px; border-radius: 30px;
+            box-shadow: 0 10px 20px rgba(0,0,0,0.3); z-index: 2000; display: none;
+            border: 1px solid var(--border); font-size: 14px;"></div>
 
-<script>
+    <script>
     const els = {
         upload: document.getElementById('imageUpload'),
         canvas: document.getElementById('resultCanvas'),
@@ -228,7 +290,18 @@
         zoomInBtn: document.getElementById('zoomInBtn'),
         zoomOutBtn: document.getElementById('zoomOutBtn'),
         resetViewBtn: document.getElementById('resetViewBtn'),
-        zoomLevel: document.getElementById('zoomLevel')
+        zoomLevel: document.getElementById('zoomLevel'),
+        // 新增控件
+        modeAlpha: document.getElementById('modeAlpha'),
+        modeColor: document.getElementById('modeColor'),
+        colorControls: document.getElementById('colorControls'),
+        pickColorBtn: document.getElementById('pickColorBtn'),
+        colorPreview: document.getElementById('colorPreview'),
+        toleranceSlider: document.getElementById('toleranceSlider'),
+        toleranceValue: document.getElementById('toleranceValue'),
+        offsetSlider: document.getElementById('offsetSlider'),
+        offsetValue: document.getElementById('offsetValue'),
+        toggleMaskBtn: document.getElementById('toggleMaskBtn')
     };
 
     let state = {
@@ -240,7 +313,14 @@
         panY: 0,
         isDragging: false,
         lastMouseX: 0,
-        lastMouseY: 0
+        lastMouseY: 0,
+        // 新增状态
+        mode: 'alpha', // 'alpha' | 'color'
+        targetColor: { r: 255, g: 255, b: 255 },
+        tolerance: 10,
+        offset: 0,
+        isPicking: false,
+        showMask: false
     };
 
     // --- 文件加载核心逻辑 (支持 Input 和 Paste) ---
@@ -290,13 +370,82 @@
 
     // 3. 滑块事件
     let processTimer;
-    els.slider.addEventListener('input', function() {
-        state.padding = parseInt(this.value);
-        els.valueDisplay.textContent = state.padding + ' px';
+    function scheduleProcess() {
         if (state.img) {
             clearTimeout(processTimer);
             processTimer = setTimeout(processImage, 50);
         }
+    }
+
+    els.slider.addEventListener('input', function() {
+        state.padding = parseInt(this.value);
+        els.valueDisplay.textContent = state.padding + ' px';
+        scheduleProcess();
+    });
+
+    els.toleranceSlider.addEventListener('input', function() {
+        state.tolerance = parseInt(this.value);
+        els.toleranceValue.textContent = state.tolerance;
+        scheduleProcess();
+    });
+
+    els.offsetSlider.addEventListener('input', function() {
+        state.offset = parseInt(this.value);
+        els.offsetValue.textContent = state.offset + ' px';
+        scheduleProcess();
+    });
+
+    els.toggleMaskBtn.onclick = function() {
+        state.showMask = !state.showMask;
+        this.style.color = state.showMask ? 'var(--primary)' : 'var(--text-sub)';
+        scheduleProcess();
+    };
+
+    // 模式切换
+    function setMode(mode) {
+        state.mode = mode;
+        if (mode === 'alpha') {
+            els.modeAlpha.classList.add('active');
+            els.modeColor.classList.remove('active');
+            els.colorControls.style.display = 'none';
+        } else {
+            els.modeAlpha.classList.remove('active');
+            els.modeColor.classList.add('active');
+            els.colorControls.style.display = 'flex';
+        }
+        scheduleProcess();
+    }
+    els.modeAlpha.onclick = () => setMode('alpha');
+    els.modeColor.onclick = () => setMode('color');
+
+    // 颜色拾取
+    els.pickColorBtn.onclick = () => {
+        state.isPicking = !state.isPicking;
+        els.pickColorBtn.style.borderColor = state.isPicking ? getComputedStyle(document.documentElement).getPropertyValue('--primary').trim() : '';
+        els.canvas.style.cursor = state.isPicking ? 'crosshair' : 'grab';
+        showToast(state.isPicking ? '请在图片上点击选择背景色' : '已取消拾取');
+    };
+
+    els.canvas.addEventListener('click', e => {
+        if (!state.isPicking || !state.img) return;
+        
+        const rect = els.canvas.getBoundingClientRect();
+        const scaleX = els.canvas.width / rect.width;
+        const scaleY = els.canvas.height / rect.height;
+        
+        const x = (e.clientX - rect.left) * scaleX;
+        const y = (e.clientY - rect.top) * scaleY;
+
+        const ctx = els.canvas.getContext('2d');
+        const pixel = ctx.getImageData(x, y, 1, 1).data;
+        
+        state.targetColor = { r: pixel[0], g: pixel[1], b: pixel[2] };
+        els.colorPreview.style.backgroundColor = `rgb(${pixel[0]}, ${pixel[1]}, ${pixel[2]})`;
+        
+        state.isPicking = false;
+        els.canvas.style.cursor = 'grab';
+        showToast('背景色已更新');
+        scheduleProcess();
     });
 
     function processImage() {
@@ -322,29 +471,149 @@
         const destImageData = ctx.createImageData(width, height);
         const destData = destImageData.data;
 
-        // 初始化距离映射和队列
+        // 1. 初始化 Mask 和 距离场
+        // distMap: -1 = 未处理背景, 0 = 初始边界, >0 = 扩展距离
+        // 为了支持 Offset，我们需要先区分 Foreground 和 Background
+        // 使用 mask 数组: 0 = Background, 1 = Foreground
+        const mask = new Int8Array(width * height);
+        
+        // 颜色距离平方阈值
+        const tol = state.tolerance * 4.42; // map 0-100 to approx 0-442
+        const tolSq = tol * tol;
+
+        for (let i = 0; i < width * height; i++) {
+            const idx = i * 4;
+            let isForeground = false;
+
+            if (state.mode === 'alpha') {
+                isForeground = srcData[idx + 3] > 0;
+            } else {
+                // Color mode: if dist(pixel, target) > tolerance => foreground
+                const dr = srcData[idx] - state.targetColor.r;
+                const dg = srcData[idx+1] - state.targetColor.g;
+                const db = srcData[idx+2] - state.targetColor.b;
+                if (dr*dr + dg*dg + db*db > tolSq) {
+                    isForeground = true;
+                }
+            }
+            mask[i] = isForeground ? 1 : 0;
+            
+            // 复制原始像素到 dest
+            destData[idx] = srcData[idx];
+            destData[idx+1] = srcData[idx+1];
+            destData[idx+2] = srcData[idx+2];
+            destData[idx+3] = srcData[idx+3];
+        }
+
+        // 2. 应用 Offset (如果需要)
+        // Offset < 0: Shrink Foreground (Expand Background)
+        // Offset > 0: Expand Foreground (Shrink Background)
+        if (state.offset !== 0) {
+            const offsetDist = Math.abs(state.offset);
+            const q = new Int32Array(width * height * 2);
+            let head = 0, tail = 0;
+            const dists = new Int32Array(width * height).fill(-1);
+            
+            // 初始化 BFS
+            if (state.offset < 0) {
+                // Shrink Foreground: Start from Background
+                for (let i = 0; i < width * height; i++) {
+                    if (mask[i] === 0) {
+                        dists[i] = 0;
+                        q[tail++] = i % width;
+                        q[tail++] = Math.floor(i / width);
+                    }
+                }
+            } else {
+                // Expand Foreground: Start from Foreground
+                for (let i = 0; i < width * height; i++) {
+                    if (mask[i] === 1) {
+                        dists[i] = 0;
+                        q[tail++] = i % width;
+                        q[tail++] = Math.floor(i / width);
+                    }
+                }
+            }
+
+            const dirs4 = [[0,-1], [-1,0], [1,0], [0,1]]; // 4-neighbor for simpler boundary
+
+            while (head < tail) {
+                const cx = q[head++];
+                const cy = q[head++];
+                const cIdx = cy * width + cx;
+                const cDist = dists[cIdx];
+
+                if (cDist >= offsetDist) continue;
+
+                for (let d of dirs4) {
+                    const nx = cx + d[0];
+                    const ny = cy + d[1];
+                    if (nx >= 0 && nx < width && ny >= 0 && ny < height) {
+                        const nIdx = ny * width + nx;
+                        if (dists[nIdx] === -1) {
+                            dists[nIdx] = cDist + 1;
+                            q[tail++] = nx;
+                            q[tail++] = ny;
+                            
+                            // Apply change
+                            if (state.offset < 0) {
+                                // Background expanding into Foreground
+                                mask[nIdx] = 0; // Become background
+                                // 清除像素以便重新填充 (可选，但为了视觉效果最好保留)
+                                // destData[nIdx*4 + 3] = 0; 
+                            } else {
+                                // Foreground expanding into Background
+                                mask[nIdx] = 1; // Become foreground
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // --- 蒙版预览模式 ---
+        if (state.showMask) {
+            // 在原始图像上叠加显示 mask
+            // mask=0 (Background) -> Red Overlay
+            // mask=1 (Foreground) -> Original
+            for (let i = 0; i < width * height; i++) {
+                if (mask[i] === 0) {
+                    const idx = i * 4;
+                    // Blend Red (255, 0, 0, 0.5)
+                    // Result = Source * 0.5 + Red * 0.5
+                    // But wait, if source is transparent (alpha=0), we just show semi-transparent red?
+                    // Let's make it solid enough to see.
+                    
+                    // Simple approach: Mix with red
+                    destData[idx] = destData[idx] * 0.5 + 255 * 0.5;
+                    destData[idx+1] = destData[idx+1] * 0.5;
+                    destData[idx+2] = destData[idx+2] * 0.5;
+                    destData[idx+3] = 255; // Force opaque to see the background clearly
+                }
+            }
+            ctx.putImageData(destImageData, 0, 0);
+            return; // 预览模式下不执行扩展
+        }
+
+        // 3. 执行 Padding Extension (Main Logic)
         const distMap = new Int32Array(width * height).fill(-1);
         const queue = new Int32Array(width * height * 2);
         let qHead = 0;
         let qTail = 0;
 
-        // 复制原始像素并加入队列
+        // 初始化队列：所有 Foreground 像素都是源
         for (let y = 0; y < height; y++) {
             for (let x = 0; x < width; x++) {
-                const srcIdx = (y * width + x) * 4;
-                const destIdx = srcIdx; // 相同位置
-                const mapIdx = y * width + x;
-
-                // 复制像素数据
-                destData[destIdx] = srcData[srcIdx];
-                destData[destIdx + 1] = srcData[srcIdx + 1];
-                destData[destIdx + 2] = srcData[srcIdx + 2];
-                destData[destIdx + 3] = srcData[srcIdx + 3];
-
-                if (srcData[srcIdx + 3] > 0) { // 如果像素不透明
-                    distMap[mapIdx] = 0;
+                const idx = y * width + x;
+                if (mask[idx] === 1) {
+                    distMap[idx] = 0;
                     queue[qTail++] = x;
                     queue[qTail++] = y;
+                } else {
+                    // 如果是背景，确保它是透明的或者被覆盖（如果是颜色模式，可能需要处理）
+                    // 但为了保持原图完整性，我们只修改 Alpha 如果是 Alpha 模式？
+                    // 实际上，扩展的目的是填充背景。
+                    // 无论如何，我们只关心填充那些 mask===0 的区域。
                 }
             }
         }
@@ -352,14 +621,13 @@
         // 8个方向的偏移量
         const dirs = [[-1,-1], [0,-1], [1,-1], [-1, 0], [1, 0], [-1, 1], [0, 1], [1, 1]];
 
-        // BFS扩展像素（在原图尺寸内）
         while (qHead < qTail) {
             const cx = queue[qHead++];
             const cy = queue[qHead++];
             const cMapIdx = cy * width + cx;
             const currentDist = distMap[cMapIdx];
 
-            if (currentDist >= state.padding) continue; // 达到扩展距离限制
+            if (currentDist >= state.padding) continue;
 
             const cDestIdx = cMapIdx * 4;
             const r = destData[cDestIdx];
@@ -367,7 +635,6 @@
             const b = destData[cDestIdx + 2];
             const a = destData[cDestIdx + 3];
 
-            // 向8个方向扩展
             for(let d of dirs) {
                 const nx = cx + d[0];
                 const ny = cy + d[1];
@@ -376,21 +643,23 @@
                     if (distMap[nMapIdx] === -1) {
                         distMap[nMapIdx] = currentDist + 1;
                         const nDestIdx = nMapIdx * 4;
+                        
+                        // 填充像素
                         destData[nDestIdx] = r;
                         destData[nDestIdx + 1] = g;
                         destData[nDestIdx + 2] = b;
-                        destData[nDestIdx + 3] = a;
+                        destData[nDestIdx + 3] = a; // 保持源像素的 alpha
                         
-                        if (currentDist + 1 < state.padding) {
-                            queue[qTail++] = nx;
-                            queue[qTail++] = ny;
-                        }
+                        // 如果是颜色模式，我们可能需要强制 Alpha 为 255 (如果源是透明的？)
+                        // 这里假设源像素本身就是我们要扩散的颜色。
+
+                        queue[qTail++] = nx;
+                        queue[qTail++] = ny;
                     }
                 }
             }
         }
 
-        // 将处理后的数据绘制到画布
         ctx.putImageData(destImageData, 0, 0);
     }
 
